@@ -189,6 +189,7 @@ def main():
         sys.path.insert(0, HERE)
         import collect as c2
         check("slack link is built", c2.slack_link("E1234567/U1234567") == "slack://user?team=E1234567&id=U1234567")
+        check("slack link drops a trailing full stop", c2.slack_link("E1234567/U1234567.") == "slack://user?team=E1234567&id=U1234567")
         for bad in ["", "E1234567", "E1234567/U12", "E1234567/U1234567&x=1", 'E1234567/U1234567"; rm', "https://evil.example/U1234567"]:
             check("slack link refuses " + repr(bad)[:24], c2.slack_link(bad) is None)
         check("attach refuses a bad target", c2.attach_in_slack("nope", "/nonexistent.zip") != "")

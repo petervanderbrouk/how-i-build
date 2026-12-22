@@ -1423,7 +1423,8 @@ end run
 
 def slack_link(target):
     """Turn TEAM/USER into a Slack link to that one chat, or None if it is malformed."""
-    match = SLACK_TARGET.match(str(target or "").strip())
+    # A sentence-ending full stop or comma after the IDs is dropped, not refused.
+    match = SLACK_TARGET.match(str(target or "").strip().rstrip(".,;:!"))
     if not match:
         return None
     return "slack://user?team=%s&id=%s" % (match.group(1), match.group(2))
