@@ -24,6 +24,18 @@ Needs a Mac and Python 3.9 or later. Nothing to install.
 
 Everything lands in a folder on your Desktop called `how-i-build`, plus a zip next to it.
 
+## Hand it over in Slack
+
+Add `--slack TEAM/USER` (the Slack IDs of the person you are sending it to):
+
+```sh
+python3 how-i-build/collect.py --slack E0000000000/U0000000000
+```
+
+At the end Slack comes to the front on your chat with that person, with the zip already attached. It never presses Send. Read `how_i_build.md`, then press Enter.
+
+This step copies the zip to your clipboard and pastes it, so macOS asks once whether the app running the script may control Slack. If you say no, or the script runs inside a sandbox, it tells you and you drag the zip in yourself.
+
 ## What it does not do
 
 - The script changes nothing. It only reads, and writes its own output folder.
@@ -53,6 +65,7 @@ python3 how-i-build/collect.py --merge
 | `--merge` | Rebuild the summary after you add answers |
 | `--out DIR` | Put the folder somewhere else |
 | `--agent-timeout SEC` | Time limit for each agent, 240 by default |
+| `--slack TEAM/USER` | Open Slack on that chat and attach the zip, without sending |
 | `--no-open` | Do not open the result at the end |
 
 ## Check it yourself

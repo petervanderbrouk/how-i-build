@@ -21,9 +21,13 @@ What it promises:
     session logs are only searched for model names.
   * It never opens auth.json, .env, key, credential or database files.
 
+With --slack TEAM/USER it also opens Slack on that one chat and attaches the
+zip (this replaces what is on your clipboard). It never presses Send: nothing
+leaves your Mac until you press Enter in Slack yourself.
+
 Read the result before you send it to anyone.
 
-Usage: python3 collect.py [--no-agents] [--merge] [--out DIR]
+Usage: python3 collect.py [--no-agents] [--merge] [--out DIR] [--slack TEAM/USER]
 """
 
 import argparse
@@ -1376,6 +1380,7 @@ def parse_arguments(argv):
     parser.add_argument("--no-open", action="store_true", help="do not open the result")
     parser.add_argument("--merge", action="store_true", help="only rebuild the summary")
     parser.add_argument("--agent-timeout", type=int, default=240, metavar="SEC", help="time limit per agent")
+    parser.add_argument("--slack", metavar="TEAM/USER", help="open Slack on this chat and attach the zip (never sends)")
     return parser.parse_args(argv)
 
 
@@ -1399,6 +1404,70 @@ def open_results(out, zip_path):
     output_of(["open", os.path.join(out, "how_i_build.md")], 15)
     if zip_path:
         output_of(["open", "-R", zip_path], 15)
+
+
+SLACK_TARGET = re.compile(r"^([A-Z0-9]{6,14})/([UW][A-Z0-9]{6,14})$")
+
+ATTACH_SCRIPT = """on run argv
+    set the clipboard to (POSIX file (item 1 of argv))
+    tell application "Slack" to activate
+    delay 1.5
+    tell application "System Events"
+        set frontName to name of first process whose frontmost is true
+        if frontName is not "Slack" then error "Slack is not in front"
+        keystroke "v" using command down
+    end tell
+end run
+"""
+
+
+def slack_link(target):
+    """Turn TEAM/USER into a Slack link to that one chat, or None if it is malformed."""
+    match = SLACK_TARGET.match(str(target or "").strip())
+    if not match:
+        return None
+    return "slack://user?team=%s&id=%s" % (match.group(1), match.group(2))
+
+
+def attach_in_slack(target, zip_path):
+    """Open Slack on one chat and paste the zip into the message box. Never sends.
+
+    Returns an empty string on success, or a short reason it could not be done.
+    """
+    link = slack_link(target)
+    if not link:
+        return "the --slack value should look like TEAM/USER"
+    if sys.platform != "darwin" or not zip_path or not os.path.isfile(zip_path):
+        return "there is no zip to attach"
+    try:
+        opened = subprocess.run(["open", link], capture_output=True, timeout=15)
+        if opened.returncode != 0:
+            return "Slack could not be opened"
+        time.sleep(4)
+        pasted = subprocess.run(
+            ["osascript", "-", zip_path],
+            input=ATTACH_SCRIPT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except Exception as error:
+        return type(error).__name__
+    if pasted.returncode != 0:
+        return "macOS did not allow the paste into Slack"
+    return ""
+
+
+def hand_over(options, zip_path):
+    """Last step: put the zip in front of the person, in Slack if asked."""
+    if not options.slack:
+        return
+    problem = attach_in_slack(options.slack, zip_path)
+    if problem:
+        print("Could not attach the zip in Slack (%s). Drag it in yourself." % problem)
+        return
+    print("Slack is open on the chat with the zip attached.")
+    print("Nothing is sent until you press Enter there. Read how_i_build.md first.")
 
 
 def main(argv=None):
@@ -1434,6 +1503,7 @@ def main(argv=None):
     print_summary(out, results, writer, zip_path)
     if not options.no_open:
         open_results(out, zip_path)
+        hand_over(options, zip_path)
     return 0
 
 

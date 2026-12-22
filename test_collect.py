@@ -181,6 +181,19 @@ def main():
         check("D exits 0", p.returncode == 0, p.stderr[-600:])
         check("D summary includes pasted answer", "PASTEDANSWERMARKER" in open(os.path.join(outA, "how_i_build.md")).read())
 
+        # --- Slack hand-off: only well-formed targets, and never with --no-open
+        outE = os.path.join(tmp, "outE")
+        p, secs = run(home, outE, ["--no-agents", "--slack", "E1234567/U1234567"], [])
+        check("E exits 0 with --slack and --no-open", p.returncode == 0, p.stderr[-400:])
+        check("E did not touch Slack", "Slack" not in p.stdout, p.stdout[-300:])
+        sys.path.insert(0, HERE)
+        import collect as c2
+        check("slack link is built", c2.slack_link("E1234567/U1234567") == "slack://user?team=E1234567&id=U1234567")
+        for bad in ["", "E1234567", "E1234567/U12", "E1234567/U1234567&x=1", 'E1234567/U1234567"; rm', "https://evil.example/U1234567"]:
+            check("slack link refuses " + repr(bad)[:24], c2.slack_link(bad) is None)
+        check("attach refuses a bad target", c2.attach_in_slack("nope", "/nonexistent.zip") != "")
+        check("attach never presses Return", "return" not in c2.ATTACH_SCRIPT.lower().replace("end run", "").replace("on run", "") and "key code 36" not in c2.ATTACH_SCRIPT)
+
         # --- redact() controls
         sys.path.insert(0, HERE)
         import collect
